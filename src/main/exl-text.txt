@@ -1,7 +1,7 @@
 **************
 
-Additional columns have been updated for one track; please complete them for the remaining tracks as well. The offshore team now has edit access for updates and new additions, which Arul will review.
+Prashanti (the assignee) updated the ticket correctly, as the screenshot below shows. The incident status was set to Resolved, followed by the JIRA status being set to Closed. However, I see that Santosh later changed the incident status to On Hold. Could you confirm why?
 
-One point to consider: if a restart is listed as the objective, please confirm whether it is only an interim fix. Where applicable, mention both the interim and the permanent resolution.
+2. As per the attached email, we have automation in place: even if the incident status is not updated, updating the JIRA status moves the incident to Resolved. Is Santosh part of your team?
 
 **************
