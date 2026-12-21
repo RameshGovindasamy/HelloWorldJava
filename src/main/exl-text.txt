@@ -1,7 +1,4 @@
 **************
-
-Prashanti (the assignee) updated the ticket correctly, as the screenshot below shows. The incident status was set to Resolved, followed by the JIRA status being set to Closed. However, I see that Santosh later changed the incident status to On Hold. Could you confirm why?
-
-2. As per the attached email, we have automation in place: even if the incident status is not updated, updating the JIRA status moves the incident to Resolved. Is Santosh part of your team?
+Prashanti set the Incident status to Resolved instead of updating the TPA Incident status, so the SNOW update may have been missed. As the attached email explains, our automation updates the TPA Incident status to Resolved whenever the JIRA status is updated. I'll check JIRA to see if an update was made.
 
 **************
