@@ -1,4 +1,4 @@
 **************
-Prashanti set the Incident status to Resolved instead of updating the TPA Incident status, so the SNOW update may have been missed. As the attached email explains, our automation updates the TPA Incident status to Resolved whenever the JIRA status is updated. I'll check JIRA to see if an update was made.
+Yes, I'm available until 8:45 PM IST. For recurring calls, please schedule them much earlier so we stay productive. Our biological clocks and yours differ a lot, and I'd appreciate it if we could respect that. The ITOps call can also be led from onshore. @Jay, what are your thoughts?
 
 **************
