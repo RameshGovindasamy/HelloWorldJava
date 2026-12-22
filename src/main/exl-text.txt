@@ -1,4 +1,47 @@
 **************
-Yes, I'm available until 8:45 PM IST. For recurring calls, please schedule them much earlier so we stay productive, as late hours don't suit my biological clock, and I'd appreciate your understanding. Please use the overlapping hours efficiently to get what you need from offshore. The ITOps call can also be led from onshore. @Jay, what are your thoughts?
+In Jira the field looks line by line because Jira draws the line breaks itself. Excel only shows them if the breaks are in the text and **Wrap Text** is on. Here are three fixes, so each cause is covered.
+
+## 1. Ask Jira for the plain-text version of the field
+
+The v3 search returns rich-text fields in a nested format, and flattening that can lose the line breaks. The v2 search returns the text with its original line breaks.
+
+In your query, change the endpoint:
+
+```
+RelativePath = "rest/api/2/search/jql",
+```
+
+(it currently says `rest/api/3/search/jql`).
+
+## 2. Clean up the line breaks in the Rows step
+
+Replace your Response to Client line (keep your own field ID) with:
+
+```
+#"Response to Client" = let t = PlainText(Record.FieldOrDefault(_[fields], "customfield_10103", null)) in if t = null then null else Text.Replace(t, "#(cr)", ""),
+```
+
+This removes stray carriage returns, so each line break shows once.
+
+## 3. Show the lines in Excel
+
+1. Turn on **Wrap Text** for the Response to Client column.
+2. Right-click the table, choose **Table > External Data Properties**, untick **Adjust column width**, and tick **Preserve cell formatting**.
+3. Make the row heights follow the content. In the `PullOpenTickets` macro, add this line just before `LockTickets`:
+
+```vba
+    lo.DataBodyRange.Rows.AutoFit
+```
+
+Set the column width to about 60 so the lines don't wrap too early.
+
+## What to expect
+
+- **Row height limit:** Excel stops at 409 points per row, so a very long history gets cut off visually. The full text is still in the cell.
+- **Jira formatting symbols:** v2 returns Jira's markup, so bold or links appear as symbols like `*text*`. Plain lines of text come through unchanged.
+
+## If it is still one paragraph
+
+Open one ticket in Jira and check whether the updates are on separate lines or whether the field is simply one long line that Jira wraps visually. If it's one long line in Jira, the break was never saved. The **New Update** macro adds each update on its own line, so history written that way will keep its lines.
 
 **************
