@@ -1,71 +1,13 @@
-**************
-Yes, you can stay on v3. The v2 change was only meant to keep the line breaks, and the helper below keeps them on v3. The "invalid credentials" error most likely appeared because Power Query saved your credentials for the exact v3 address, so the v2 address didn't match. Staying on v3 avoids that.
+Subject: Daily Jira Ticket Updates – Please Review After 5:30 PM IST
 
-## 1. Keep the v3 endpoint
+Hi Team,
 
-```
-RelativePath = "rest/api/3/search/jql",
-```
+Our daily stand-up (DSU) call runs at 5:00 PM IST, and all ticket updates are made in Jira during that call.
 
-## 2. Replace the `PlainText` helper
+So we request that you:
 
-On v3, a multi-line text field arrives in Atlassian's rich-text format (ADF). Each line is either a separate paragraph or a line-break item inside a paragraph. Your current helper joins them without a line break, which is why the text runs together. This version adds a line break after each paragraph and line-break item.
+Review the Jira updates after 5:30 PM IST each day, once the DSU updates are in.
+Send any follow-up questions by email the next day.
+The OnBase team works in two shifts to provide 24x5 coverage, and your follow-ups will be picked up in the next shift.
 
-Replace the whole `PlainText = ...` block with this:
-
-```
-    PlainText = (v as any) as nullable text =>
-        let
-            BlockTypes = {"paragraph", "heading", "codeBlock", "blockquote", "panel", "rule", "tableRow"},
-            Node = (n as any) as text =>
-                if n = null then ""
-                else if n is text then n
-                else if n is number or n is logical then Text.From(n)
-                else if n is list then Text.Combine(List.Transform(n, each @Node(_)), "")
-                else if n is record then
-                    let t = Record.FieldOrDefault(n, "type", null) in
-                    if t = "hardBreak" then "#(lf)"
-                    else if t = "text" then Record.FieldOrDefault(n, "text", "")
-                    else if t = "mention" then Record.FieldOrDefault(Record.FieldOrDefault(n, "attrs", []), "text", "")
-                    else if t <> null then
-                        let inner = Text.Combine(List.Transform(Record.FieldOrDefault(n, "content", {}), each @Node(_)), "")
-                        in if t = "listItem" then "• " & inner
-                           else if List.Contains(BlockTypes, t) then inner & "#(lf)"
-                           else inner
-                    else if Record.HasFields(n, "value") then @Node(n[value])
-                    else if Record.HasFields(n, "displayName") then n[displayName]
-                    else if Record.HasFields(n, "name") then n[name]
-                    else ""
-                else Text.From(n),
-            Raw = if v = null then null else Node(v),
-            Clean = if Raw = null then null else Text.Trim(Text.Replace(Raw, "#(cr)", ""), {"#(lf)", " "})
-        in
-            if Clean = null or Clean = "" then null else Clean,
-```
-
-Keep the comma at the end. Leave the rest of the query as it is, including your existing lines such as:
-
-```
-RespToClient = PlainText(Record.FieldOrDefault(_[fields], "customfield_10103", null)),
-```
-
-The same helper still handles your other columns:
-- Description (rich text)
-- Dropdowns such as TPA Incident Status, which use the value
-- Users, which use the display name
-- Plain string fields
-
-## 3. Show the line breaks in Excel
-
-1. Turn on **Wrap Text** for the Response to Client column. Or add `lo.DataBodyRange.WrapText = True` inside `LockTickets`. The last `LockTickets` version I gave already includes it.
-2. Right-click the table, choose **Table > External Data Properties**, and tick **Preserve cell formatting**.
-3. Optionally, add `lo.DataBodyRange.Rows.AutoFit` in `PullOpenTickets` just before `LockTickets`. This makes each row tall enough to show all its lines.
-
-## Notes
-
-- **Update JIRA keeps working.** It sends updates through `rest/api/2/issue`, which is separate from the Pull query. Jira keeps the line breaks you send, so Pull and Update stay consistent.
-- **Single-line text in Jira.** If a ticket's text is one line in Jira, it stays one line in Excel. This fix only keeps the line breaks that already exist.
-
-I haven't run this helper against your Jira. If a cell shows "Record" or an error after the change, send me the exact message.
-
-**************
+Thank you for your support.
