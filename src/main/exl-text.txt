@@ -1,13 +1,76 @@
-Subject: Daily Jira Ticket Updates – Please Review After 5:30 PM IST
+Here's the simplest setup. He uses the same shared file, so he sees the team's updates, and his own Jira token is used automatically whenever he clicks the buttons. You do steps 1 to 3 once. He does step 4 once on his laptop.
 
-Hi Team,
+## Step 1: Allow his login
 
-Our daily stand-up (DSU) call runs at 5:00 PM IST, and all ticket updates are made in Jira during that call.
+1. Ask him to run `echo %USERNAME%` in Command Prompt and send you the result. In these steps his username is written as `john.d`.
+2. Open the file in desktop Excel. Go to **Developer > Macros**, select **UnprotectAll**, and click **Run**.
+3. Open the code editor with **Developer > Visual Basic**. Replace the `IsOwner` function with this, using your username and his, in lowercase:
 
-So we request that you:
+```vba
+Private Function IsOwner() As Boolean
+    Select Case LCase(Environ("USERNAME"))
+        Case "rames", "john.d": IsOwner = True
+        Case Else
+            MsgBox "Only approved users can use this button.", vbInformation
+    End Select
+End Function
+```
 
-Review the Jira updates after 5:30 PM IST each day, once the DSU updates are in.
-Send any follow-up questions by email the next day.
-The OnBase team works in two shifts to provide 24x5 coverage, and your follow-ups will be picked up in the next shift.
+## Step 2: Make the file pick the right token for whoever clicks
 
-Thank you for your support.
+**A.** Paste this sub at the bottom of the module:
+
+```vba
+Private Sub UseMyConfig()
+    Dim lo As ListObject, r As Long, u As String, em As String, tf As String, k As String
+    Set lo = Worksheets("Config").ListObjects("tblConfig")
+    u = LCase(Environ("USERNAME"))
+    For r = 1 To lo.ListRows.Count
+        k = LCase(CStr(lo.DataBodyRange.Cells(r, 1).Value))
+        If k = "email_" & u Then em = CStr(lo.DataBodyRange.Cells(r, 2).Value)
+        If k = "tokenfile_" & u Then tf = CStr(lo.DataBodyRange.Cells(r, 2).Value)
+    Next r
+    If Len(em) = 0 Or Len(tf) = 0 Then Exit Sub
+    For r = 1 To lo.ListRows.Count
+        Select Case CStr(lo.DataBodyRange.Cells(r, 1).Value)
+            Case "Email": lo.DataBodyRange.Cells(r, 2).Value = em
+            Case "TokenFile": lo.DataBodyRange.Cells(r, 2).Value = tf
+        End Select
+    Next r
+End Sub
+```
+
+**B.** In both `PullOpenTickets` and `UpdateJira`, add this line directly below `If Not IsOwner() Then Exit Sub`:
+
+```vba
+    UseMyConfig
+```
+
+## Step 3: Add both of your details to Config
+
+1. The Config sheet is visible now because you ran UnprotectAll.
+2. Add four rows at the bottom of the `tblConfig` table:
+
+| Setting | Value |
+|---|---|
+| Email_rames | your Jira email |
+| TokenFile_rames | your token file path (the current one) |
+| Email_john.d | his Jira email |
+| TokenFile_john.d | C:\Users\john.d\jira_token.txt |
+
+3. Run **ProtectAll** and save the file.
+
+## Step 4: What he does once on his laptop
+
+1. Create a Jira API token at https://id.atlassian.com/manage-profile/security/api-tokens.
+2. Open Notepad, paste the token, and save it as `C:\Users\john.d\jira_token.txt`. It must be exactly the path you entered in Config.
+3. Open the shared file in **desktop Excel** using **Open in Desktop App**, then click **Enable Content**.
+4. Click **Pull Open Tickets**. If Excel asks for credentials, choose **Anonymous** and click **Connect**.
+5. Test with one ticket. Add a New Update, click **Update JIRA**, and check the Log sheet for a 204 result.
+
+## Rules to agree with him
+
+- **Only one person runs Pull or Update at a time.** You run them normally, and he runs them only when you're away.
+- **Always click Update JIRA before Pull.** Pulling first wipes any updates that haven't been sent yet.
+- **His updates appear in Jira under his name.**
+- **Ask before changing the code or Config.** Give him the protection password only if he needs to change something.
