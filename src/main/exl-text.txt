@@ -1,47 +1,71 @@
 **************
-In Jira the field looks line by line because Jira draws the line breaks itself. Excel only shows them if the breaks are in the text and **Wrap Text** is on. Here are three fixes, so each cause is covered.
+Yes, you can stay on v3. The v2 change was only meant to keep the line breaks, and the helper below keeps them on v3. The "invalid credentials" error most likely appeared because Power Query saved your credentials for the exact v3 address, so the v2 address didn't match. Staying on v3 avoids that.
 
-## 1. Ask Jira for the plain-text version of the field
-
-The v3 search returns rich-text fields in a nested format, and flattening that can lose the line breaks. The v2 search returns the text with its original line breaks.
-
-In your query, change the endpoint:
+## 1. Keep the v3 endpoint
 
 ```
-RelativePath = "rest/api/2/search/jql",
+RelativePath = "rest/api/3/search/jql",
 ```
 
-(it currently says `rest/api/3/search/jql`).
+## 2. Replace the `PlainText` helper
 
-## 2. Clean up the line breaks in the Rows step
+On v3, a multi-line text field arrives in Atlassian's rich-text format (ADF). Each line is either a separate paragraph or a line-break item inside a paragraph. Your current helper joins them without a line break, which is why the text runs together. This version adds a line break after each paragraph and line-break item.
 
-Replace your Response to Client line (keep your own field ID) with:
+Replace the whole `PlainText = ...` block with this:
 
 ```
-#"Response to Client" = let t = PlainText(Record.FieldOrDefault(_[fields], "customfield_10103", null)) in if t = null then null else Text.Replace(t, "#(cr)", ""),
+    PlainText = (v as any) as nullable text =>
+        let
+            BlockTypes = {"paragraph", "heading", "codeBlock", "blockquote", "panel", "rule", "tableRow"},
+            Node = (n as any) as text =>
+                if n = null then ""
+                else if n is text then n
+                else if n is number or n is logical then Text.From(n)
+                else if n is list then Text.Combine(List.Transform(n, each @Node(_)), "")
+                else if n is record then
+                    let t = Record.FieldOrDefault(n, "type", null) in
+                    if t = "hardBreak" then "#(lf)"
+                    else if t = "text" then Record.FieldOrDefault(n, "text", "")
+                    else if t = "mention" then Record.FieldOrDefault(Record.FieldOrDefault(n, "attrs", []), "text", "")
+                    else if t <> null then
+                        let inner = Text.Combine(List.Transform(Record.FieldOrDefault(n, "content", {}), each @Node(_)), "")
+                        in if t = "listItem" then "• " & inner
+                           else if List.Contains(BlockTypes, t) then inner & "#(lf)"
+                           else inner
+                    else if Record.HasFields(n, "value") then @Node(n[value])
+                    else if Record.HasFields(n, "displayName") then n[displayName]
+                    else if Record.HasFields(n, "name") then n[name]
+                    else ""
+                else Text.From(n),
+            Raw = if v = null then null else Node(v),
+            Clean = if Raw = null then null else Text.Trim(Text.Replace(Raw, "#(cr)", ""), {"#(lf)", " "})
+        in
+            if Clean = null or Clean = "" then null else Clean,
 ```
 
-This removes stray carriage returns, so each line break shows once.
+Keep the comma at the end. Leave the rest of the query as it is, including your existing lines such as:
 
-## 3. Show the lines in Excel
-
-1. Turn on **Wrap Text** for the Response to Client column.
-2. Right-click the table, choose **Table > External Data Properties**, untick **Adjust column width**, and tick **Preserve cell formatting**.
-3. Make the row heights follow the content. In the `PullOpenTickets` macro, add this line just before `LockTickets`:
-
-```vba
-    lo.DataBodyRange.Rows.AutoFit
+```
+RespToClient = PlainText(Record.FieldOrDefault(_[fields], "customfield_10103", null)),
 ```
 
-Set the column width to about 60 so the lines don't wrap too early.
+The same helper still handles your other columns:
+- Description (rich text)
+- Dropdowns such as TPA Incident Status, which use the value
+- Users, which use the display name
+- Plain string fields
 
-## What to expect
+## 3. Show the line breaks in Excel
 
-- **Row height limit:** Excel stops at 409 points per row, so a very long history gets cut off visually. The full text is still in the cell.
-- **Jira formatting symbols:** v2 returns Jira's markup, so bold or links appear as symbols like `*text*`. Plain lines of text come through unchanged.
+1. Turn on **Wrap Text** for the Response to Client column. Or add `lo.DataBodyRange.WrapText = True` inside `LockTickets`. The last `LockTickets` version I gave already includes it.
+2. Right-click the table, choose **Table > External Data Properties**, and tick **Preserve cell formatting**.
+3. Optionally, add `lo.DataBodyRange.Rows.AutoFit` in `PullOpenTickets` just before `LockTickets`. This makes each row tall enough to show all its lines.
 
-## If it is still one paragraph
+## Notes
 
-Open one ticket in Jira and check whether the updates are on separate lines or whether the field is simply one long line that Jira wraps visually. If it's one long line in Jira, the break was never saved. The **New Update** macro adds each update on its own line, so history written that way will keep its lines.
+- **Update JIRA keeps working.** It sends updates through `rest/api/2/issue`, which is separate from the Pull query. Jira keeps the line breaks you send, so Pull and Update stay consistent.
+- **Single-line text in Jira.** If a ticket's text is one line in Jira, it stays one line in Excel. This fix only keeps the line breaks that already exist.
+
+I haven't run this helper against your Jira. If a cell shows "Record" or an error after the change, send me the exact message.
 
 **************
